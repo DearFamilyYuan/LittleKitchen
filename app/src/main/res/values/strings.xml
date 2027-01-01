@@ -6,7 +6,6 @@
 
     <!-- main menu -->
     <string name="menu_title">Little Kitchen</string>
-    <string name="menu_start">Let\'s Cook!</string>
 
     <!-- dish names -->
     <string name="dish_tomato_egg">Tomato &amp; Egg</string>
@@ -14,6 +13,16 @@
     <string name="dish_fruit_salad">Fruit Salad</string>
     <string name="dish_cookies">Cookies</string>
     <string name="dish_noodles">Noodles</string>
+    <string name="dish_tomato_soup">Tomato Egg Soup</string>
+    <string name="dish_carrot_egg">Carrot &amp; Eggs</string>
+    <string name="dish_egg_pancake">Egg Pancake</string>
+    <string name="dish_potato_pancake">Potato Pancake</string>
+    <string name="dish_banana_pancake">Banana Pancake</string>
+    <string name="dish_strawberry_cookie">Berry Cookies</string>
+    <string name="dish_veg_salad">Veggie Salad</string>
+    <string name="dish_egg_noodles">Egg Noodles</string>
+    <string name="dish_tomato_noodles">Tomato Noodles</string>
+    <string name="dish_fruit_soup">Fruit Soup</string>
 
     <!-- cook flow -->
     <string name="step_select">What to cook today?</string>
@@ -33,15 +42,11 @@
     <!-- end of session -->
     <string name="end_title">Cooking is done for today!</string>
     <string name="end_subtitle">See you tomorrow!</string>
-    <string name="end_bye">Bye-bye!</string>
 
     <!-- time-up reminder -->
     <string name="time_up">Time\'s Up!</string>
 
     <!-- serve step buttons -->
-    <string name="serve_go">Serve it!</string>
-    <string name="next_dish">Next dish</string>
-    <string name="feed_more">One more bite</string>
 
     <!-- parent hint on the serve step (small text for grown-ups) -->
     <string name="parent_hint">Parents: pretend to take a big bite and say \"Yum!\"</string>

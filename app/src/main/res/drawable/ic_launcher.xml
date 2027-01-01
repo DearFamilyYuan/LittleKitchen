@@ -4,37 +4,44 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- soft play-room background -->
+    <!-- warm kitchen background -->
     <path
         android:fillColor="#FFFDF3E3"
         android:pathData="M0,0h108v108h-108z" />
-    <!-- fuzzy monster body (circle + bumps) -->
+    <!-- steam curls -->
     <path
-        android:fillColor="#FF8BC34A"
-        android:pathData="M54,18a30,30 0 1,1 0,60a30,30 0 1,1 0,-60z" />
+        android:strokeColor="#FFB0BEC5"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M40,32 Q35,25 40,18 M54,30 Q49,22 54,14 M68,32 Q63,25 68,18" />
+    <!-- pan handle -->
     <path
-        android:fillColor="#FF8BC34A"
-        android:pathData="M30,26a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
-            M78,26a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
-            M24,54a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
-            M84,54a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
-            M36,76a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
-            M72,76a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z" />
-    <!-- eyes -->
+        android:strokeColor="#FF5D4037"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M76,56 L96,40" />
+    <!-- pan body -->
+    <path
+        android:fillColor="#FFE64A19"
+        android:pathData="M54,44 a30,24 0 1,1 0,48 a30,24 0 1,1 0,-48z" />
+    <!-- pan inner surface -->
+    <path
+        android:fillColor="#FFFF8A65"
+        android:pathData="M54,49 a24,18 0 1,1 0,36 a24,18 0 1,1 0,-36z" />
+    <!-- egg white -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M42,42a8,8 0 1,1 0,16a8,8 0 1,1 0,-16z
-            M66,42a8,8 0 1,1 0,16a8,8 0 1,1 0,-16z" />
+        android:pathData="M46,56 a14,11 0 1,1 0,22 a14,11 0 1,1 0,-22z
+            M38,62 a6,6 0 1,1 0,12 a6,6 0 1,1 0,-12z
+            M58,58 a7,7 0 1,1 0,14 a7,7 0 1,1 0,-14z" />
+    <!-- yolk -->
     <path
-        android:fillColor="#FF37474F"
-        android:pathData="M44,48a4,4 0 1,1 0,8a4,4 0 1,1 0,-8z
-            M68,48a4,4 0 1,1 0,8a4,4 0 1,1 0,-8z" />
-    <!-- open mouth waiting for food -->
+        android:fillColor="#FFFFC107"
+        android:pathData="M47,60 a9,9 0 1,1 0,18 a9,9 0 1,1 0,-18z" />
+    <!-- yolk highlight -->
     <path
-        android:fillColor="#FF4A148C"
-        android:pathData="M40,66 Q54,84 68,66 Q54,72 40,66z" />
-    <!-- little tongue -->
-    <path
-        android:fillColor="#FFF48FB1"
-        android:pathData="M50,72 Q54,80 58,72 Q54,75 50,72z" />
+        android:fillColor="#FFFFE082"
+        android:pathData="M43,63 a3,3 0 1,1 0,6 a3,3 0 1,1 0,-6z" />
 </vector>

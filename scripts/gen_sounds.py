@@ -26,16 +26,28 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "res",
 
 
 def write_wav(name, samples):
-    with wave.open(os.path.join(OUT, name), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes(
-            b"".join(
-                struct.pack("<h", max(-32767, min(32767, int(s * 32767))))
-                for s in samples
+    """Synthesize to a temp wav, ship as ogg (aapt stores wav uncompressed,
+    which blows up the APK)."""
+    import subprocess
+    import tempfile
+    base = os.path.splitext(name)[0]
+    with tempfile.TemporaryDirectory() as td:
+        tmp = os.path.join(td, name)
+        with wave.open(tmp, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes(
+                b"".join(
+                    struct.pack("<h", max(-32767, min(32767, int(s * 32767))))
+                    for s in samples
+                )
             )
-        )
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", tmp,
+             "-c:a", "libvorbis", "-q:a", "5",
+             os.path.join(OUT, base + ".ogg")],
+            check=True, capture_output=True)
 
 
 def _noise(dur, seed=0x0C11CA7E):

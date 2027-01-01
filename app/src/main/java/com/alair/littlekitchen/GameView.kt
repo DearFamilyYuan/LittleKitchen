@@ -101,8 +101,11 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
     private var spongeX = 0f
     private var spongeY = 0f
     private var spongeWet = false
-    private var faucetRunning = 0f    // >0: seconds left of the stream
+    private var faucetRunning = 0f    // >0: seconds left of the tap burst
     private var washWiped = false
+    private var washPhaseT = 0f       // seconds since the wash step began
+    private var washCleaned = false   // all items clean, waiting for the 15s floor
+    private var waterStream = 0       // looping water sound stream id
 
     // ---- cut state
     private var cutIdx = 0
@@ -118,6 +121,9 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
     // ---- crack state
     private var cracked = 0
     private var crackAnim = 0f        // >0 while the egg is falling
+    private var dragEggIdx = -1       // egg being dragged to the bowl
+    private var crackFromX = 0f       // fall origin (release point)
+    private var crackFromY = 0f
 
     // ---- add state
     private var addIdx = 0
@@ -231,6 +237,7 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
 
     private fun update(dt: Float) {
         phaseT += dt
+        if (waterStream != 0 && (phase != Phase.WASH || isTimeUp)) stopWaterLoop()
         if (!isTimeUp && phase != Phase.MENU) {
             totalTime += dt
             if (totalTime >= SESSION_SECONDS) {
@@ -335,6 +342,28 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         spongeX += (spongeTX - spongeX) * min(1f, dt * 12f)
         spongeY += (spongeTY - spongeY) * min(1f, dt * 12f)
         if (faucetRunning > 0f) faucetRunning -= dt
+        washPhaseT += dt
+        // the wash step lasts at least 15 s; early finishers wait under the water
+        if (washCleaned && washPhaseT >= 15f) advanceWash()
+    }
+
+    private fun advanceWash() {
+        washCleaned = false
+        playSound(R.raw.ding)
+        nextPhase(Phase.CUT) { enterCut() }
+    }
+
+    private fun startWaterLoop() {
+        if (soundLoaded && waterStream == 0) {
+            waterStream = soundPool.play(soundIds[R.raw.water] ?: 0, 0.45f, 0.45f, 1, -1, 1f)
+        }
+    }
+
+    private fun stopWaterLoop() {
+        if (waterStream != 0) {
+            soundPool.stop(waterStream)
+            waterStream = 0
+        }
     }
 
     private var spongeTX = 0f
@@ -476,6 +505,8 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
                             nextPhase(Phase.SERVE) {
                                 serveStage = 0
                                 serveT = 0f
+                                dragX = 0f
+                                dragY = 0f
                             }
                         }
                     }, 1300)
@@ -528,6 +559,12 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
 
     private fun crackBowlPos(): Pair<Float, Float> =
         (layoutW / 2f) to (layoutH * 0.38f)
+
+    private fun eggSlotPos(i: Int): Pair<Float, Float> {
+        val d = dish ?: return 0f to 0f
+        val (bx, _) = crackBowlPos()
+        return (bx - (d.eggs - 1) * dp(52f) / 2f + i * dp(52f)) to layoutH * 0.74f
+    }
 
     private var layoutW = 0
     private var layoutH = 0
@@ -609,6 +646,7 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
             MotionEvent.ACTION_CANCEL -> {
                 dragging = false
                 touchingPot = false
+                dragEggIdx = -1
                 if (phase == Phase.WASH) {
                     spongeTX = layoutW / 2f
                     spongeTY = layoutH * 0.80f
@@ -672,21 +710,15 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
             }
             Phase.CRACK -> {
                 if (crackAnim <= 0f && cracked < (dish?.eggs ?: 0)) {
-                    val (bx, by) = crackBowlPos()
-                    if (hypot(x - bx, y - by) < min(layoutW, layoutH) * 0.42f) {
-                        cracked++
-                        crackAnim = 0.5f
-                        playSound(R.raw.crack)
-                        playVoice(R.raw.egg_hit)
-                        performHaptic()
-                        if (cracked >= (dish?.eggs ?: 0)) {
-                            playSound(R.raw.ding)
-                            playVoice(R.raw.egg_done)
-                            postDelayed({
-                                if (phase == Phase.CRACK) {
-                                    nextPhase(Phase.ADD) { enterAdd() }
-                                }
-                            }, 1200)
+                    // grab an egg to carry it to the bowl (drag-only)
+                    for (i in cracked until (dish?.eggs ?: 0)) {
+                        val (ex, ey) = eggSlotPos(i)
+                        if (hypot(x - ex, y - ey) < dp(52f)) {
+                            dragging = true
+                            dragEggIdx = i
+                            dragX = x
+                            dragY = y
+                            break
                         }
                     }
                 }
@@ -718,13 +750,12 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
             }
             Phase.SERVE -> {
                 if (serveStage == 0) {
-                    if (serveButtonHit(x, y)) {
-                        serveStage = 1
-                        serveT = 0f
-                        dishesDone++
-                        playSound(R.raw.pop)
-                        playVoice(R.raw.serve_start)
-                        performHaptic()
+                    // grab the plate to carry it to the parent's mouth
+                    val (fx, fy) = servePlatePos()
+                    if (hypot(x - fx, y - fy) < dp(110f)) {
+                        dragging = true
+                        dragX = x
+                        dragY = y
                     }
                 } else if (serveStage == 3 && dishesDone < DISHES_PER_SESSION) {
                     if (nextButtonHit(x, y)) {
@@ -798,10 +829,41 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
                     }
                 }
             }
+            Phase.CRACK -> {
+                if (dragging && dragEggIdx >= 0) {
+                    dragX = x
+                    dragY = y
+                    // reaching the bowl cracks the egg right away (no need to lift)
+                    val (bx, by) = crackBowlPos()
+                    if (hypot(x - bx, y - by) < dp(130f)) {
+                        crackEgg(x, y)
+                        dragEggIdx = -1
+                        dragging = false
+                    }
+                }
+            }
             Phase.ADD -> {
                 if (dragging) {
                     dragX = x
                     dragY = y
+                    // reaching the pot drops the ingredient right away
+                    val (px, py) = potPos()
+                    if (dragIngredient == addIdx &&
+                        hypot(x - px, y - py) < potR() * 2.6f) {
+                        dropIngredient()
+                    }
+                }
+            }
+            Phase.SERVE -> {
+                if (dragging && serveStage == 0) {
+                    dragX = x
+                    dragY = y
+                    // reaching the parent's mouth serves right away
+                    val (px, py) = parentPos()
+                    val pr = min(layoutW, layoutH) * 0.14f
+                    if (hypot(x - px, y - py) < pr * 2.2f) {
+                        deliverPlate()
+                    }
                 }
             }
             else -> Unit
@@ -829,24 +891,53 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
                     }
                 }
             }
+            Phase.CRACK -> {
+                if (dragging && dragEggIdx >= 0) {
+                    val (bx, by) = crackBowlPos()
+                    // drag-only: the egg must be carried to the bowl;
+                    // a plain tap does nothing (bounces home with a gentle voice)
+                    val ok = dragMoved && hypot(x - bx, y - by) < dp(130f)
+                    if (ok) {
+                        crackEgg(x, y)
+                    } else {
+                        playSound(R.raw.boing, vol = 0.6f)
+                        playVoice(R.raw.add_retry)
+                    }
+                    dragEggIdx = -1
+                }
+            }
             Phase.ADD -> {
                 if (dragging) {
                     val d = dish ?: return
                     val (px, py) = potPos()
-                    val ok = dragIngredient == addIdx &&
-                        hypot(x - px, y - py) < potR() * 2.2f
-                    // tap (no move) on the target also auto-lands
-                    val tapOk = dragIngredient == addIdx && !dragMoved
-                    if (ok || tapOk) {
-                        val (fx, fy) = addIconPos(dragIngredient)
-                        flies.add(Fly(d.add[dragIngredient], fx, fy, fx, fy, px, py, 0f))
-                        playSound(R.raw.pop)
+                    // drag-only: the ingredient must be carried to the pot;
+                    // a plain tap does nothing (bounces home with a gentle voice)
+                    val ok = dragIngredient == addIdx && dragMoved &&
+                        hypot(x - px, y - py) < potR() * 2.6f
+                    if (ok) {
+                        dropIngredient()
                     } else {
                         // bounce home, gentle voice, no penalty
                         playSound(R.raw.boing, vol = 0.6f)
                         playVoice(R.raw.add_retry)
                     }
                     dragIngredient = -1
+                }
+            }
+            Phase.SERVE -> {
+                if (dragging && serveStage == 0) {
+                    val (px, py) = parentPos()
+                    val pr = min(layoutW, layoutH) * 0.14f
+                    // release near the parent's mouth to serve
+                    if (hypot(x - px, y - py) < pr * 2.2f) {
+                        deliverPlate()
+                    } else {
+                        // bounce home, gentle voice, no penalty
+                        dragX = 0f
+                        dragY = 0f
+                        playSound(R.raw.boing, vol = 0.6f)
+                        playVoice(R.raw.add_retry)
+                    }
                 }
             }
             else -> Unit
@@ -866,7 +957,8 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
             washIdx++
             val d = dish ?: return
             if (washIdx >= d.wash.size) {
-                nextPhase(Phase.CUT) { enterCut() }
+                // hold the step until the 15 s floor is reached
+                if (washPhaseT >= 15f) advanceWash() else washCleaned = true
             } else {
                 startWashTask()
             }
@@ -973,7 +1065,50 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
     private fun enterCrack() {
         cracked = 0
         crackAnim = 0f
+        dragEggIdx = -1
         playVoice(R.raw.egg_start)
+    }
+
+    /** The dragged ingredient lands in the pot (arrival on move or on release). */
+    private fun dropIngredient() {
+        val d = dish ?: return
+        if (dragIngredient < 0) return
+        val (px, py) = potPos()
+        val (fx, fy) = addIconPos(dragIngredient)
+        flies.add(Fly(d.add[dragIngredient], fx, fy, fx, fy, px, py, 0f))
+        playSound(R.raw.pop)
+        dragIngredient = -1
+        dragging = false
+    }
+
+    /** The plate reaches the parent's mouth (arrival on move or on release). */
+    private fun deliverPlate() {
+        serveStage = 1
+        serveT = 0f
+        dishesDone++
+        playSound(R.raw.pop)
+        playVoice(R.raw.serve_start)
+        performHaptic()
+        dragging = false
+    }
+
+    private fun crackEgg(fromX: Float, fromY: Float) {
+        cracked++
+        crackAnim = 0.5f
+        crackFromX = fromX
+        crackFromY = fromY
+        playSound(R.raw.crack)
+        playVoice(R.raw.egg_hit)
+        performHaptic()
+        if (cracked >= (dish?.eggs ?: 0)) {
+            playSound(R.raw.ding)
+            playVoice(R.raw.egg_done)
+            postDelayed({
+                if (phase == Phase.CRACK) {
+                    nextPhase(Phase.ADD) { enterAdd() }
+                }
+            }, 1200)
+        }
     }
 
     private fun enterAdd() {
@@ -1045,7 +1180,10 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
                 if (d.wash.isNotEmpty()) {
                     nextPhase(Phase.WASH) {
                         washIdx = 0
+                        washPhaseT = 0f
+                        washCleaned = false
                         startWashTask()
+                        startWaterLoop()
                         playVoice(R.raw.wash_start)
                     }
                 } else if (d.cut.isNotEmpty()) {
@@ -1087,18 +1225,14 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
     }
 
     private fun selectCardPos(idx: Int): Pair<Float, Float> {
-        // 3 on top row, 2 on bottom row (centered)
-        val topY = layoutH * 0.30f
-        val botY = layoutH * 0.62f
-        val cardW = layoutW * 0.30f
-        return if (idx < 3) {
-            (layoutW * (0.20f + 0.30f * idx)) to topY
-        } else {
-            (layoutW * (0.35f + 0.30f * (idx - 3))) to botY
-        }
+        // 15 dishes in a 3 x 5 grid
+        val col = idx % 3
+        val row = idx / 3
+        return (layoutW * (0.20f + 0.30f * col)) to
+            (layoutH * (0.235f + 0.163f * row))
     }
 
-    private fun selectCardR(): Float = layoutW * 0.13f
+    private fun selectCardR(): Float = layoutW * 0.10f
 
     private fun selectCardHit(x: Float, y: Float): Int {
         for (i in Dish.all.indices) {
@@ -1108,16 +1242,10 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         return -1
     }
 
-    private fun serveButtonHit(x: Float, y: Float): Boolean {
-        val r = serveButtonRect()
-        return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]
-    }
-
-    private fun serveButtonRect(): FloatArray {
-        val w = layoutW * 0.56f
-        val h = dp(92f)
-        return floatArrayOf((layoutW - w) / 2f, layoutH * 0.72f, w, h)
-    }
+    /** Resting / dragged position of the plate in the serve step. */
+    private fun servePlatePos(): Pair<Float, Float> =
+        if (dragX != 0f) dragX to dragY
+        else layoutW * 0.32f to layoutH * 0.48f
 
     private fun nextButtonHit(x: Float, y: Float): Boolean {
         val r = nextButtonRect()
@@ -1160,6 +1288,7 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         }
         drawParticles(canvas)
         drawFloatTexts(canvas)
+        drawTimerChip(canvas)
         if (isTimeUp) drawTimeUp(canvas)
     }
 
@@ -1205,9 +1334,11 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
             RectF(-r[2] / 2f, -r[3] / 2f, r[2] / 2f, r[3] / 2f),
             dp(40f), dp(40f), p
         )
+        // big icon (no text): a cloche/dish "start cooking" glyph
         p.color = Color.WHITE
-        p.textSize = dp(40f)
-        canvas.drawText(context.getString(R.string.menu_start), 0f, dp(14f), p)
+        p.textAlign = Paint.Align.CENTER
+        p.textSize = dp(56f)
+        canvas.drawText("\uD83C\uDF73", 0f, dp(20f), p)   // cooked-food icon
         canvas.restore()
     }
 
@@ -1246,11 +1377,15 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
                     cx + (k - (shown - 1) / 2f) * mini * 1.25f,
                     cy - r * 0.18f, mini)
             }
-            // name
+            // name (shrink to fit the card)
             p.color = 0xFF5D4037.toInt()
-            p.textSize = dp(21f)
+            val name = context.getString(d.nameRes)
+            p.textSize = dp(17f)
             p.isFakeBoldText = true
-            canvas.drawText(context.getString(d.nameRes), cx, cy + r * 0.82f, p)
+            val maxW = r * 1.9f
+            val tw = p.measureText(name)
+            if (tw > maxW) p.textSize *= maxW / tw
+            canvas.drawText(name, cx, cy + r * 0.82f, p)
         }
     }
 
@@ -1261,7 +1396,7 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         val sinkBottom = layoutH * 0.52f
         kit.drawSink(canvas, layoutW * 0.06f, sinkTop, layoutW * 0.94f, sinkBottom)
         kit.drawFaucet(canvas, layoutW * 0.16f, sinkTop - dp(8f), dp(46f),
-            running = faucetRunning > 0f, waterT = phaseT)
+            running = true, waterT = phaseT)
         // ingredient with mud spots
         val d = dish ?: return
         if (washIdx < d.wash.size) {
@@ -1270,6 +1405,14 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
             paint.color = 0xFF795548.toInt()
             for ((ox, oy) in mudSpots) {
                 canvas.drawCircle(ix + ox * ir, iy + oy * ir, ir * 0.17f, paint)
+            }
+            // clean and waiting for the step floor: gentle sparkle ring
+            if (washCleaned) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(5f)
+                paint.color = 0x884FC3F7.toInt()
+                canvas.drawCircle(ix, iy,
+                    ir * (1.1f + 0.1f * sin(phaseT * 3f)), paint)
             }
         }
         // progress drops
@@ -1335,29 +1478,45 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
     private fun drawCrack(canvas: Canvas) {
         val d = dish ?: return
         val (bx, by) = crackBowlPos()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // bowl target: pulsing ring + dashed guide (drag the egg here)
+        if (crackAnim <= 0f && dragEggIdx < 0 && cracked < d.eggs) {
+            val pulse = 1f + 0.12f * sin(phaseT * 3.5f)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = dp(6f)
+            p.color = 0x88FFB74D.toInt()
+            canvas.drawCircle(bx, by, dp(110f) * pulse, p)
+            p.pathEffect = DashPathEffect(floatArrayOf(dp(16f), dp(14f)), 0f)
+            p.color = 0x66FF7043.toInt()
+            val (ex, ey) = eggSlotPos(cracked)
+            canvas.drawLine(ex, ey, bx, by, p)
+            p.pathEffect = null
+            p.style = Paint.Style.FILL
+        }
         kit.drawGlassBowl(canvas, bx, by, dp(110f))
         // eggs waiting below
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.textAlign = Paint.Align.CENTER
         for (i in cracked until d.eggs) {
-            food.draw(canvas, FoodRenderer.EGG,
-                bx - (d.eggs - 1) * dp(52f) / 2f + i * dp(52f),
-                layoutH * 0.74f, dp(38f))
+            if (dragging && i == dragEggIdx) continue  // drawn on top later
+            val (ex, ey) = eggSlotPos(i)
+            food.draw(canvas, FoodRenderer.EGG, ex, ey, dp(38f))
         }
-        // falling egg anim
+        // falling egg anim (from the release point into the bowl)
         if (crackAnim > 0f) {
             val t = 1f - crackAnim / 0.5f
             food.draw(canvas, FoodRenderer.EGG,
-                bx, layoutH * 0.74f + (by - layoutH * 0.74f) * t, dp(38f))
+                crackFromX + (bx - crackFromX) * t,
+                crackFromY + (by - crackFromY) * t, dp(38f))
         }
         // already-cracked yolks in the bowl
         p.color = 0xFFFFCC80.toInt()
         for (i in 0 until cracked) {
             canvas.drawCircle(bx - dp(18f) + i * dp(20f), by + dp(6f), dp(16f), p)
         }
-        p.color = 0xFFE65100.toInt()
-        p.textSize = dp(30f)
-        p.isFakeBoldText = true
+        // dragged egg follows the finger
+        if (dragging && dragEggIdx >= 0) {
+            food.draw(canvas, FoodRenderer.EGG, dragX, dragY, dp(44f))
+        }
     }
 
     private fun drawAdd(canvas: Canvas) {
@@ -1474,24 +1633,38 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
 
     private fun drawServe(canvas: Canvas) {
         val d = dish ?: return
-        val (vx, vy) = vesselPos()
         val (px, py) = parentPos()
         val pr = min(layoutW, layoutH) * 0.14f
+        // mouth target: pulsing ring + dashed arc guide (drag the plate here)
+        if (serveStage == 0) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val pulse = 1f + 0.12f * sin(phaseT * 3.5f)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = dp(6f)
+            p.color = 0x88FFB74D.toInt()
+            canvas.drawCircle(px, py, pr * 1.5f * pulse, p)
+            p.pathEffect = DashPathEffect(floatArrayOf(dp(16f), dp(14f)), 0f)
+            p.color = 0x66FF7043.toInt()
+            val (rx, ry) = servePlatePos()
+            canvas.drawLine(rx, ry, px, py, p)
+            p.pathEffect = null
+        }
         // parent
         val happy = serveStage == 3
         val jump = if (happy) -abs(sin(happyT * 8f)) * dp(14f) else 0f
         kit.drawParent(canvas, px, py, pr,
             openMouth = serveStage == 2, happy = happy, jumpY = jump)
-        // plate flying to the mouth
+        // plate: follows the finger while dragging, flies to the mouth after release
+        val base = servePlatePos()
         val fx: Float
         val fy: Float
         if (serveStage == 0) {
-            fx = layoutW * 0.32f
-            fy = layoutH * 0.48f
+            fx = base.first
+            fy = base.second
         } else {
             val t = easeOutBack(serveT.coerceIn(0f, 1f))
-            fx = layoutW * 0.32f + (px - layoutW * 0.32f) * t
-            fy = layoutH * 0.48f + (py + pr * 0.5f - layoutH * 0.48f) * t
+            fx = base.first + (px - base.first) * t
+            fy = base.second + (py + pr * 0.5f - base.second) * t
         }
         when (d.plate) {
             Dish.Plate.DISH -> kit.drawPlate(canvas, fx, fy, dp(80f))
@@ -1507,20 +1680,17 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
                 fx + cos(a).toFloat() * dp(24f) * shrink,
                 fy + sin(a).toFloat() * dp(13f) * shrink, dp(20f) * shrink)
         }
-        // buttons
+        // icon buttons (no text: kids cannot read)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.textAlign = Paint.Align.CENTER
         when {
-            serveStage == 0 -> drawButton(canvas, serveButtonRect(),
-                context.getString(R.string.serve_go), 0xFFFF7043.toInt())
             serveStage == 3 && dishesDone < DISHES_PER_SESSION -> {
-                drawButton(canvas, nextButtonRect(),
-                    context.getString(R.string.next_dish), 0xFF66BB6A.toInt())
-                drawButton(canvas, feedButtonRect(),
-                    context.getString(R.string.feed_more), 0xFFFFB74D.toInt())
+                drawIconButton(canvas, nextButtonRect(),
+                    "\u25B6", 0xFF66BB6A.toInt())          // next dish
+                drawIconButton(canvas, feedButtonRect(),
+                    "\uD83D\uDE0B", 0xFFFFB74D.toInt())      // one more bite
             }
-            serveStage == 3 -> drawButton(canvas, nextButtonRect(),
-                context.getString(R.string.end_bye), 0xFF66BB6A.toInt())
+            serveStage == 3 -> drawIconButton(canvas, nextButtonRect(),
+                "\uD83D\uDC4B", 0xFFFF7043.toInt())         // bye-bye
         }
         // parent hint (small text for grown-ups)
         if (serveStage >= 2) {
@@ -1547,20 +1717,20 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         kit.drawPot(canvas, layoutW / 2f, layoutH * 0.52f, dp(70f))
         kit.drawStar(canvas, layoutW * 0.30f, layoutH * 0.50f, dp(20f))
         kit.drawStar(canvas, layoutW * 0.70f, layoutH * 0.50f, dp(20f))
-        drawButton(canvas, menuButtonRect(),
-            context.getString(R.string.end_bye), 0xFFFF7043.toInt())
+        drawIconButton(canvas, menuButtonRect(),
+            "\uD83D\uDC4B", 0xFFFF7043.toInt())   // bye-bye (icon only)
     }
 
-    private fun drawButton(canvas: Canvas, r: FloatArray, text: String, color: Int) {
+    /** Rounded button showing only a big icon glyph -- no text (kids cannot read). */
+    private fun drawIconButton(canvas: Canvas, r: FloatArray, icon: String, color: Int) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = color
         canvas.drawRoundRect(RectF(r[0], r[1], r[0] + r[2], r[1] + r[3]),
             dp(36f), dp(36f), p)
         p.color = Color.WHITE
         p.textAlign = Paint.Align.CENTER
-        p.textSize = dp(34f)
-        p.isFakeBoldText = true
-        canvas.drawText(text, r[0] + r[2] / 2f, r[1] + r[3] / 2f + dp(12f), p)
+        p.textSize = dp(40f)
+        canvas.drawText(icon, r[0] + r[2] / 2f, r[1] + r[3] / 2f + dp(14f), p)
     }
 
     private fun drawParticles(canvas: Canvas) {
@@ -1590,6 +1760,42 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
                 (((f.life / f.maxLife).coerceIn(0f, 1f) * 255).toInt() shl 24)
             canvas.drawText(f.text, f.x, f.y, p)
         }
+    }
+
+    /** Always-visible 10-minute countdown chip, top-right during play. */
+    private fun drawTimerChip(canvas: Canvas) {
+        if (phase == Phase.MENU || phase == Phase.END) return
+        val remain = (SESSION_SECONDS - totalTime).coerceAtLeast(0f)
+        val mins = (remain / 60f).toInt()
+        val secs = (remain % 60f).toInt()
+        val label = "%d:%02d".format(mins, secs)
+        // colour: calm -> orange < 2 min -> red < 1 min
+        val color = when {
+            remain < 60f -> 0xFFE53935.toInt()
+            remain < 120f -> 0xFFFF7043.toInt()
+            else -> 0xFF8D6E63.toInt()
+        }
+        val w = dp(120f)
+        val h = dp(52f)
+        val x0 = layoutW - w - dp(16f)
+        val y0 = dp(16f)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xCCFFFFFF.toInt()
+        canvas.drawRoundRect(RectF(x0, y0, x0 + w, y0 + h), dp(26f), dp(26f), p)
+        p.color = color
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = dp(4f)
+        canvas.drawRoundRect(RectF(x0, y0, x0 + w, y0 + h), dp(26f), dp(26f), p)
+        p.style = Paint.Style.FILL
+        // hourglass-ish clock dot + remaining time
+        canvas.drawCircle(x0 + dp(26f), y0 + h / 2f, dp(11f), p)
+        p.color = 0xCCFFFFFF.toInt()
+        canvas.drawCircle(x0 + dp(26f), y0 + h / 2f, dp(5f), p)
+        p.color = color
+        p.textAlign = Paint.Align.CENTER
+        p.textSize = dp(30f)
+        p.isFakeBoldText = true
+        canvas.drawText(label, x0 + w * 0.64f, y0 + h / 2f + dp(11f), p)
     }
 
     private fun drawTimeUp(canvas: Canvas) {

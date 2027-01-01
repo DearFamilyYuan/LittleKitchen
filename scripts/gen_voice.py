@@ -2,8 +2,8 @@
 """Generate the bilingual voice lines for Little Kitchen with MiMo TTS.
 
 Each line is synthesized twice:
-  app/src/main/res/raw/<id>.wav      -> English (default)
-  app/src/main/res/raw-zh/<id>.wav   -> Chinese (zh* locales)
+  app/src/main/res/raw/<id>.ogg      -> English (default)
+  app/src/main/res/raw-zh/<id>.ogg   -> Chinese (zh* locales)
 
 Android's locale resource rule then picks the language automatically
 (same convention as the sibling projects' prompt.wav).
@@ -51,6 +51,16 @@ LINES = [
     ("select_fruit_salad", "水果沙拉！甜甜的！", "Fruit salad! So sweet!"),
     ("select_cookies", "小饼干！香香的！", "Little cookies! Smells good!"),
     ("select_noodles", "面条！滑溜溜！", "Noodles! Slurp slurp!"),
+    ("select_tomato_soup", "番茄蛋汤！好香呀！", "Tomato egg soup! Yummy!"),
+    ("select_carrot_egg", "胡萝卜炒蛋！好香呀！", "Carrot and eggs! Yummy!"),
+    ("select_egg_pancake", "鸡蛋饼！香香的！", "Egg pancake! Smells good!"),
+    ("select_potato_pancake", "土豆饼！香香的！", "Potato pancake! Smells good!"),
+    ("select_banana_pancake", "香蕉饼！甜甜的！", "Banana pancake! So sweet!"),
+    ("select_strawberry_cookie", "草莓饼干！甜甜的！", "Berry cookies! So sweet!"),
+    ("select_veg_salad", "蔬菜沙拉！脆脆的！", "Veggie salad! So crunchy!"),
+    ("select_egg_noodles", "鸡蛋面！滑溜溜！", "Egg noodles! Slurp slurp!"),
+    ("select_tomato_noodles", "番茄拌面！好香呀！", "Tomato noodles! Yummy!"),
+    ("select_fruit_soup", "水果甜汤！甜甜的！", "Fruit soup! So sweet!"),
     # ---- wash ----
     ("wash_start", "脏脏的，帮它洗一洗吧！", "It is muddy. Wash it clean!"),
     ("wash_rub", "洗呀洗～", "Washy washy~"),
@@ -135,7 +145,7 @@ def probe(path):
 
 def synth_one(line_id, text, lang):
     out_dir = RAW if lang == "en" else RAW_ZH
-    out = os.path.join(out_dir, f"{line_id}.wav")
+    out = os.path.join(out_dir, f"{line_id}.ogg")
     if os.path.exists(out) and not FORCE:
         return line_id, lang, "skip"
     os.makedirs(out_dir, exist_ok=True)
@@ -155,12 +165,14 @@ def synth_one(line_id, text, lang):
                     f"afade=t=in:st=0:d=0.015,areverse,afade=t=in:st=0:d=0.015,"
                     f"areverse",
              "-ar", "44100", "-ac", "1", "-sample_fmt", "s16", trimmed])
-        # peak-normalize to TARGET_PEAK_DB
+        # peak-normalize to TARGET_PEAK_DB, ship as ogg (wav is stored
+        # uncompressed inside the APK and blows up its size)
         _, peak = probe(trimmed)
         gain = TARGET_PEAK_DB - peak
         run(["ffmpeg", "-y", "-i", trimmed,
              "-af", f"volume={gain:.1f}dB",
-             "-ar", "44100", "-ac", "1", "-sample_fmt", "s16", out])
+             "-ar", "44100", "-ac", "1",
+             "-c:a", "libvorbis", "-q:a", "4", out])
     dur, peak = probe(out)
     if not (MIN_DUR <= dur <= MAX_DUR):
         print(f"WARN {line_id} ({lang}): duration {dur:.2f}s out of range")
@@ -174,7 +186,7 @@ def main():
             for lang, text in (("zh", zh), ("en", en))]
     todo = [j for j in jobs
             if FORCE or not os.path.exists(
-                os.path.join(RAW if j[2] == "en" else RAW_ZH, f"{j[0]}.wav"))]
+                os.path.join(RAW if j[2] == "en" else RAW_ZH, f"{j[0]}.ogg"))]
     print(f"{len(jobs)} outputs total, {len(todo)} to synthesize "
           f"({WORKERS} workers)")
     errors = 0
