@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default language is English; Chinese lives in values-zh/ -->
+    <string name="app_name">Little Kitchen</string>
+    <string name="created_by">Created By Alair</string>
+
+    <!-- main menu -->
+    <string name="menu_title">Little Kitchen</string>
+    <string name="menu_start">Let\'s Cook!</string>
+
+    <!-- dish names -->
+    <string name="dish_tomato_egg">Tomato &amp; Egg</string>
+    <string name="dish_veg_soup">Veggie Soup</string>
+    <string name="dish_fruit_salad">Fruit Salad</string>
+    <string name="dish_cookies">Cookies</string>
+    <string name="dish_noodles">Noodles</string>
+
+    <!-- cook flow -->
+    <string name="step_select">What to cook today?</string>
+    <string name="step_wash">Wash the veggies!</string>
+    <string name="step_cut">Cut into small pieces!</string>
+    <string name="step_egg">Crack the eggs!</string>
+    <string name="step_add">Put them in the pot!</string>
+    <string name="step_stir">Stir and stir!</string>
+    <string name="step_plate">Plate it up!</string>
+    <string name="step_serve">Serve it to Mom!</string>
+
+    <!-- feedback -->
+    <string name="hint_great">Great job!</string>
+    <string name="hint_clean">All clean!</string>
+    <string name="hint_done">Yummy!</string>
+
+    <!-- end of session -->
+    <string name="end_title">Cooking is done for today!</string>
+    <string name="end_subtitle">See you tomorrow!</string>
+    <string name="end_bye">Bye-bye!</string>
+
+    <!-- time-up reminder -->
+    <string name="time_up">Time\'s Up!</string>
+
+    <!-- serve step buttons -->
+    <string name="serve_go">Serve it!</string>
+    <string name="next_dish">Next dish</string>
+    <string name="feed_more">One more bite</string>
+
+    <!-- parent hint on the serve step (small text for grown-ups) -->
+    <string name="parent_hint">Parents: pretend to take a big bite and say \"Yum!\"</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- soft play-room background -->
+    <path
+        android:fillColor="#FFFDF3E3"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- fuzzy monster body (circle + bumps) -->
+    <path
+        android:fillColor="#FF8BC34A"
+        android:pathData="M54,18a30,30 0 1,1 0,60a30,30 0 1,1 0,-60z" />
+    <path
+        android:fillColor="#FF8BC34A"
+        android:pathData="M30,26a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
+            M78,26a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
+            M24,54a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
+            M84,54a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
+            M36,76a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z
+            M72,76a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z" />
+    <!-- eyes -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M42,42a8,8 0 1,1 0,16a8,8 0 1,1 0,-16z
+            M66,42a8,8 0 1,1 0,16a8,8 0 1,1 0,-16z" />
+    <path
+        android:fillColor="#FF37474F"
+        android:pathData="M44,48a4,4 0 1,1 0,8a4,4 0 1,1 0,-8z
+            M68,48a4,4 0 1,1 0,8a4,4 0 1,1 0,-8z" />
+    <!-- open mouth waiting for food -->
+    <path
+        android:fillColor="#FF4A148C"
+        android:pathData="M40,66 Q54,84 68,66 Q54,72 40,66z" />
+    <!-- little tongue -->
+    <path
+        android:fillColor="#FFF48FB1"
+        android:pathData="M50,72 Q54,80 58,72 Q54,75 50,72z" />
+</vector>

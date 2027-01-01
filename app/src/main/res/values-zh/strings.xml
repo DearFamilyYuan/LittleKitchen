@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小厨房做饭</string>
+    <string name="created_by">Created By Alair</string>
+
+    <!-- main menu -->
+    <string name="menu_title">小厨房</string>
+    <string name="menu_start">开始做饭</string>
+
+    <!-- dish names -->
+    <string name="dish_tomato_egg">番茄炒蛋</string>
+    <string name="dish_veg_soup">蔬菜汤</string>
+    <string name="dish_fruit_salad">水果沙拉</string>
+    <string name="dish_cookies">小饼干</string>
+    <string name="dish_noodles">面条</string>
+
+    <!-- cook flow -->
+    <string name="step_select">今天做什么菜呀？</string>
+    <string name="step_wash">帮它洗一洗吧！</string>
+    <string name="step_cut">切成小块吧！</string>
+    <string name="step_egg">把鸡蛋打进去！</string>
+    <string name="step_add">放进锅里～</string>
+    <string name="step_stir">炒呀炒～</string>
+    <string name="step_plate">盛到盘子里！</string>
+    <string name="step_serve">端给妈妈吃！</string>
+
+    <!-- feedback -->
+    <string name="hint_great">真棒！</string>
+    <string name="hint_clean">洗干净啦！</string>
+    <string name="hint_done">真好吃！</string>
+
+    <!-- end of session -->
+    <string name="end_title">今天做饭结束啦</string>
+    <string name="end_subtitle">明天再来！</string>
+    <string name="end_bye">再见！</string>
+
+    <!-- time-up reminder -->
+    <string name="time_up">时间到啦！</string>
+
+    <!-- serve step buttons -->
+    <string name="serve_go">端过去！</string>
+    <string name="next_dish">下一道菜</string>
+    <string name="feed_more">再喂一口</string>
+
+    <!-- parent hint on the serve step (small text for grown-ups) -->
+    <string name="parent_hint">请家长假装吃一口，夸张地说“好香”！</string>
+</resources>

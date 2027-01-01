@@ -1,0 +1,30 @@
+# Gradle / Android build
+.gradle/
+build/
+app/build/
+
+# Downloaded audio source cache (regenerable by scripts/)
+.sound_cache/
+
+# Local machine config
+local.properties
+.idea/
+*.iml
+captures/
+.DS_Store
+
+# Signing — never commit the keystore or its passwords
+keystore/
+keystore.properties
+*.keystore
+*.jks
+
+# APK artifacts
+*.apk
+*.aab
+
+# Local agent notes — never upload
+AGENTS.md
+
+# Python bytecode from the generator scripts
+__pycache__/
