@@ -95,8 +95,12 @@ scripts/gen_sounds.py        # regenerates the sound effects (pure Python)
 scripts/gen_voice.py         # regenerates all voice lines (MiMo TTS)
 ```
 
-To regenerate the voice lines you need the MiMo TTS CLI; pass its
-launcher path via the environment so no machine path is committed:
+All voice lines are already committed under `res/raw*/`, so a plain
+gradle build works with no TTS access - `gen_voice.py` is only for
+regenerating lines after editing its `LINES` table. To regenerate you
+need a TTS service that is NOT part of this repository (the MiMo TTS
+CLI); pass its launcher path via the environment so no machine path or
+credential is committed:
 
 ```bash
 MIMO_TTS=/path/to/mimo_tts.py python3 scripts/gen_voice.py        # add --force to redo all
